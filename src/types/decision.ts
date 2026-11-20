@@ -409,4 +409,22 @@ export const DecisionGraphSchema = z.object({
 });
 export type DecisionGraph = z.infer<typeof DecisionGraphSchema>;
 
+// ─── Search & Multi-Faceted Query Types ────────────────────────────────────
+export const DecisionQuerySchema = z.object({
+  search: z.string().optional(),
+  status: z.union([DecisionStatusSchema, z.literal("ALL"), z.array(DecisionStatusSchema)]).optional(),
+  priority: z.union([DecisionPrioritySchema, z.literal("ALL"), z.array(DecisionPrioritySchema)]).optional(),
+  healthStatus: z.union([HealthStatusSchema, z.literal("ALL")]).optional(),
+  ownerId: z.string().optional(),
+  tag: z.string().optional(),
+  hasInvalidAssumptions: z.coerce.boolean().optional(),
+  hasFailedOutcomes: z.coerce.boolean().optional(),
+  sortBy: z.enum(["updatedAt", "createdAt", "title", "priority", "healthScore"]).default("updatedAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+});
+export type DecisionQueryInput = z.infer<typeof DecisionQuerySchema>;
+
+
 

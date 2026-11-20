@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { AssumptionService } from "./assumption-service";
 import { TimelineService } from "./timeline-service";
+import { HealthService } from "./health-service";
 import {
   CreateDecisionInput,
   UpdateDecisionInput,
@@ -11,6 +12,7 @@ import {
   CreateEvidenceInput,
   CreateOutcomeInput,
   CreateDecisionEventInput,
+  DecisionQueryInput,
 } from "@/types/decision";
 
 export class DecisionService {
@@ -121,50 +123,162 @@ export class DecisionService {
   }
 
   /**
-   * List decisions for a workspace with filter and summary stats
+   * List decisions for a workspace with multi-faceted search, filter, and defensibility scores
    */
-  static async listDecisions(workspaceId: string, options?: { status?: string; search?: string }) {
-    const where: any = { workspaceId };
-    if (options?.status && options.status !== "ALL") {
-      where.status = options.status;
-    }
-    if (options?.search) {
+  static async listDecisions(
+    workspaceId: string,
+    options?: Partial<DecisionQueryInput> & { status?: any; search?: string }
+  ) {
+    const where: any = { workspaceId, archivedAt: null };
+
+    // Search filter across title, statement, versions context/reasoning, and assumptions statement
+    if (options?.search && options.search.trim()) {
+      const q = options.search.trim();
       where.OR = [
-        { title: { contains: options.search } },
-        { statement: { contains: options.search } },
+        { title: { contains: q } },
+        { statement: { contains: q } },
+        {
+          versions: {
+            some: {
+              OR: [
+                { context: { contains: q } },
+                { reasoning: { contains: q } },
+                { statement: { contains: q } },
+              ],
+            },
+          },
+        },
+        {
+          assumptions: {
+            some: {
+              assumption: {
+                statement: { contains: q },
+              },
+            },
+          },
+        },
       ];
     }
 
-    return await prisma.decision.findMany({
-      where,
-      orderBy: { updatedAt: "desc" },
-      include: {
-        creator: {
-          select: { id: true, name: true, email: true },
+    // Status filter
+    if (options?.status && options.status !== "ALL") {
+      if (Array.isArray(options.status)) {
+        where.status = { in: options.status };
+      } else {
+        where.status = options.status;
+      }
+    }
+
+    // Priority filter
+    if (options?.priority && options.priority !== "ALL") {
+      if (Array.isArray(options.priority)) {
+        where.priority = { in: options.priority };
+      } else {
+        where.priority = options.priority;
+      }
+    }
+
+    // Owner filter
+    if (options?.ownerId) {
+      where.creatorId = options.ownerId;
+    }
+
+    // Tag filter
+    if (options?.tag) {
+      where.tags = { some: { tag: { name: options.tag } } };
+    }
+
+    // Invalid assumptions filter
+    if (options?.hasInvalidAssumptions) {
+      where.assumptions = {
+        some: { assumption: { status: { in: ["INVALID", "INVALIDATED"] } } },
+      };
+    }
+
+    // Failed outcomes filter
+    if (options?.hasFailedOutcomes) {
+      where.outcomes = { some: { status: "FAILED" } };
+    }
+
+    const page = Math.max(1, options?.page || 1);
+    const pageSize = Math.max(1, Math.min(100, options?.pageSize || 20));
+    const skip = (page - 1) * pageSize;
+
+    // Sorting
+    let orderBy: any = { updatedAt: "desc" };
+    if (options?.sortBy && options.sortBy !== "healthScore") {
+      orderBy = { [options.sortBy]: options.sortOrder || "desc" };
+    }
+
+    const [total, rawDecisions] = await Promise.all([
+      prisma.decision.count({ where }),
+      prisma.decision.findMany({
+        where,
+        orderBy,
+        skip,
+        take: pageSize,
+        include: {
+          creator: { select: { id: true, name: true, email: true } },
+          versions: { orderBy: { version: "desc" }, take: 1 },
+          alternatives: true,
+          assumptions: { include: { assumption: true } },
+          evidence: { include: { evidence: true } },
+          outcomes: true,
+          tags: { include: { tag: true } },
+          sourceRelationships: true,
         },
-        versions: {
-          orderBy: { version: "desc" },
-          take: 1,
-        },
-        alternatives: true,
-        assumptions: {
-          include: {
-            assumption: true,
-          },
-        },
-        evidence: {
-          include: {
-            evidence: true,
-          },
-        },
-        outcomes: true,
-        tags: {
-          include: {
-            tag: true,
-          },
-        },
-      },
-    });
+      }),
+    ]);
+
+    // Attach health scores
+    let decisions = await Promise.all(
+      rawDecisions.map(async (d: any) => {
+        try {
+          const health = await HealthService.calculateDecisionHealth(d.id);
+          return {
+            ...d,
+            healthScore: health.score,
+            healthStatus: health.status,
+            healthWarningsCount: health.warnings.length,
+          };
+        } catch {
+          return {
+            ...d,
+            healthScore: 100,
+            healthStatus: "HEALTHY",
+            healthWarningsCount: 0,
+          };
+        }
+      })
+    );
+
+    // If healthStatus filter was specified, filter post-evaluation
+    if (options?.healthStatus && options.healthStatus !== "ALL") {
+      decisions = decisions.filter((d) => d.healthStatus === options.healthStatus);
+    }
+
+    // If sorting by healthScore
+    if (options?.sortBy === "healthScore") {
+      const order = options.sortOrder || "desc";
+      decisions.sort((a, b) =>
+        order === "desc" ? b.healthScore - a.healthScore : a.healthScore - b.healthScore
+      );
+    }
+
+    const totalPages = Math.ceil(total / pageSize) || 1;
+
+    const result: any = decisions;
+    result.decisions = decisions;
+    result.pagination = {
+      page,
+      pageSize,
+      total,
+      totalPages,
+      hasMore: page < totalPages,
+      hasPrevious: page > 1,
+    };
+
+    return result;
   }
 
   /**

@@ -6,20 +6,48 @@ import { CreateDecisionSchema, CreateDecisionWizardSchema } from "@/types/decisi
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const slug = searchParams.get("workspaceSlug") || "core-engineering";
-    const status = searchParams.get("status") || undefined;
     const search = searchParams.get("search") || undefined;
+    const statusParam = searchParams.get("status");
+    const priorityParam = searchParams.get("priority");
+    const healthStatus = searchParams.get("healthStatus") as any || undefined;
+    const ownerId = searchParams.get("ownerId") || undefined;
+    const tag = searchParams.get("tag") || undefined;
+    const hasInvalidAssumptions = searchParams.get("hasInvalidAssumptions") === "true";
+    const hasFailedOutcomes = searchParams.get("hasFailedOutcomes") === "true";
+    const sortBy = (searchParams.get("sortBy") as any) || "updatedAt";
+    const sortOrder = (searchParams.get("sortOrder") as any) || "desc";
+    const page = parseInt(searchParams.get("page") || "1", 10);
+    const pageSize = parseInt(searchParams.get("pageSize") || "20", 10);
+
+    const status = statusParam?.includes(",")
+      ? (statusParam.split(",") as any)
+      : statusParam || undefined;
+
+    const priority = priorityParam?.includes(",")
+      ? (priorityParam.split(",") as any)
+      : priorityParam || undefined;
 
     const workspace = await WorkspaceService.getOrCreateDefaultWorkspace();
-    const decisions = await DecisionService.listDecisions(workspace.id, {
-      status,
+    const result = await DecisionService.listDecisions(workspace.id, {
       search,
+      status,
+      priority,
+      healthStatus,
+      ownerId,
+      tag,
+      hasInvalidAssumptions: hasInvalidAssumptions || undefined,
+      hasFailedOutcomes: hasFailedOutcomes || undefined,
+      sortBy,
+      sortOrder,
+      page,
+      pageSize,
     });
 
     return NextResponse.json({
       success: true,
       workspace,
-      decisions,
+      decisions: result.decisions || result,
+      pagination: result.pagination,
     });
   } catch (error: any) {
     console.error("GET /api/decisions error:", error);
