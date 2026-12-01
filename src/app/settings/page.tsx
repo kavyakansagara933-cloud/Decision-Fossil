@@ -3,6 +3,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Settings, Database, Sliders, ShieldCheck } from "lucide-react";
+import { GitHubSettingsCard } from "@/components/ui/github-settings-card";
 
 export default function SettingsPage() {
   return (
@@ -72,6 +73,21 @@ export default function SettingsPage() {
               </p>
             </CardContent>
           </Card>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8 pt-8 border-t border-zinc-200 dark:border-zinc-800">
+        <div className="space-y-1">
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            External Integrations
+          </h3>
+          <p className="text-xs text-zinc-500">
+            Ingest engineering discussions from Pull Requests, Issues, Commits, and ADR files.
+          </p>
+        </div>
+
+        <div className="md:col-span-2 space-y-4">
+          <GitHubSettingsCard />
         </div>
       </div>
     </div>
