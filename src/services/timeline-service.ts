@@ -26,7 +26,13 @@ export interface RecordEventInput {
 
 const CATEGORY_EVENT_MAP: Record<TimelineCategory, string[]> = {
   ALL: [],
-  DECISION: ["CREATED", "VERSION_CREATED", "SUPERSEDED"],
+  DECISION: [
+    "CREATED",
+    "VERSION_CREATED",
+    "SUPERSEDED",
+    "RELATIONSHIP_ADDED",
+    "RELATIONSHIP_REMOVED",
+  ],
   ALTERNATIVE: ["ALTERNATIVE_ADDED", "ALTERNATIVE_UPDATED", "ALTERNATIVE_REMOVED"],
   ASSUMPTION: [
     "ASSUMPTION_ADDED",
@@ -43,6 +49,8 @@ const CATEGORY_EVENT_MAP: Record<TimelineCategory, string[]> = {
     "EVIDENCE_UNLINKED",
     "ASSUMPTION_EVIDENCE_LINKED",
     "ASSUMPTION_EVIDENCE_UNLINKED",
+    "GITHUB_CONTEXT_LINKED",
+    "GITHUB_CONTEXT_UNLINKED",
   ],
   OUTCOME: ["OUTCOME_RECORDED", "OUTCOME_UPDATED"],
   AI: ["AI_PROPOSALS_APPLIED", "CUSTOM"],
@@ -70,7 +78,7 @@ export class TimelineService {
 
     if (eventType.startsWith("ASSUMPTION_")) return "ASSUMPTION";
     if (eventType.startsWith("ALTERNATIVE_")) return "ALTERNATIVE";
-    if (eventType.startsWith("EVIDENCE_")) return "EVIDENCE";
+    if (eventType.startsWith("EVIDENCE_") || eventType.startsWith("GITHUB_CONTEXT_")) return "EVIDENCE";
     if (eventType.startsWith("OUTCOME_")) return "OUTCOME";
     if (
       ["STATUS_CHANGED", "PROPOSED", "DECIDED", "REASSESSMENT_STARTED", "REASSESSMENT_COMPLETED"].includes(
@@ -79,7 +87,7 @@ export class TimelineService {
     ) {
       return "STATUS";
     }
-    if (["CREATED", "VERSION_CREATED", "SUPERSEDED"].includes(eventType)) {
+    if (["CREATED", "VERSION_CREATED", "SUPERSEDED", "RELATIONSHIP_ADDED", "RELATIONSHIP_REMOVED"].includes(eventType)) {
       return "DECISION";
     }
 

@@ -391,6 +391,9 @@ export class DecisionService {
             tag: true,
           },
         },
+        githubLinks: {
+          orderBy: { linkedAt: "desc" },
+        },
       },
     });
   }
