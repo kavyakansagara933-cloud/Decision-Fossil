@@ -89,6 +89,8 @@ export const EventTypeSchema = z.enum([
   "AI_PROPOSALS_APPLIED",
   "RELATIONSHIP_ADDED",
   "RELATIONSHIP_REMOVED",
+  "GITHUB_CONTEXT_LINKED",
+  "GITHUB_CONTEXT_UNLINKED",
   "CUSTOM",
 ]);
 export type EventType = z.infer<typeof EventTypeSchema>;
@@ -428,6 +430,30 @@ export const DecisionQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
 });
 export type DecisionQueryInput = z.infer<typeof DecisionQuerySchema>;
+
+// ─── GitHub Context Integration Types ──────────────────────────────────────
+export const GitHubContextKindSchema = z.enum(["PR", "ISSUE", "COMMIT", "ADR_FILE", "REPO"]);
+export type GitHubContextKind = z.infer<typeof GitHubContextKindSchema>;
+
+export const UpsertGitHubConfigSchema = z.object({
+  repoOwner: z.string().min(1, "Repository owner is required").max(100),
+  repoName: z.string().min(1, "Repository name is required").max(100),
+  accessToken: z.string().optional(),
+  syncEnabled: z.boolean().default(true),
+});
+export type UpsertGitHubConfigInput = z.infer<typeof UpsertGitHubConfigSchema>;
+
+export const LinkGitHubContextSchema = z.object({
+  decisionId: z.string().min(1),
+  url: z.string().url("Valid GitHub URL is required"),
+  kind: GitHubContextKindSchema.optional(),
+  title: z.string().min(2).optional(),
+  author: z.string().optional(),
+  state: z.string().optional(),
+  summary: z.string().optional(),
+  alsoAttachAsEvidence: z.boolean().default(true),
+});
+export type LinkGitHubContextInput = z.input<typeof LinkGitHubContextSchema>;
 
 
 

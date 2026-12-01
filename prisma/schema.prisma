@@ -83,11 +83,13 @@ model Workspace {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  members     WorkspaceMember[]
-  decisions   Decision[]
-  assumptions Assumption[]
-  evidence    Evidence[]
-  tags        Tag[]
+  members      WorkspaceMember[]
+  decisions    Decision[]
+  assumptions  Assumption[]
+  evidence     Evidence[]
+  tags         Tag[]
+  githubConfig GitHubIntegrationConfig?
+  githubLinks  GitHubContextLink[]
 
   @@map("workspaces")
 }
@@ -134,6 +136,7 @@ model Decision {
   tags           DecisionTag[]
   sourceRelationships DecisionRelationship[] @relation("SourceDecision")
   targetRelationships DecisionRelationship[] @relation("TargetDecision")
+  githubLinks         GitHubContextLink[]
 
   @@index([workspaceId])
   @@index([creatorId])
@@ -403,4 +406,49 @@ model DecisionRelationship {
   @@index([targetDecisionId])
   @@index([type])
   @@map("decision_relationships")
+}
+
+// ─── GitHub Context Integration ───────────────────────────────────────────────
+model GitHubIntegrationConfig {
+  id           String    @id @default(cuid())
+  workspaceId  String    @unique
+  repoOwner    String
+  repoName     String
+  accessToken  String?   // Personal access token or OAuth token; masked in API responses
+  syncEnabled  Boolean   @default(true)
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("github_integration_configs")
+}
+
+model GitHubContextLink {
+  id             String   @id @default(cuid())
+  decisionId     String
+  workspaceId    String
+  kind           String   // PR, ISSUE, COMMIT, ADR_FILE, REPO
+  repoOwner      String
+  repoName       String
+  externalNumber Int?     // PR or Issue number
+  sha            String?  // Commit SHA or branch ref
+  url            String
+  title          String
+  author         String?
+  state          String?  // OPEN, CLOSED, MERGED, COMMITTED
+  summary        String?  // Extracted engineering rationale / discussion context
+  metadata       String?  // JSON payload (changedFiles, labels, additions, deletions)
+  linkedAt       DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  decision  Decision  @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, url])
+  @@index([decisionId])
+  @@index([workspaceId])
+  @@index([kind])
+  @@map("github_context_links")
 }
