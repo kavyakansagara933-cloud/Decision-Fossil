@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { DecisionService } from "@/services/decision-service";
 import { WorkspaceService } from "@/services/workspace-service";
-import { CreateDecisionSchema, CreateDecisionWizardSchema } from "@/types/decision";
+import { CreateDecisionSchema, CreateDecisionWizardSchema, DecisionQuerySchema } from "@/types/decision";
 
 export async function GET(request: Request) {
   try {
@@ -9,39 +9,54 @@ export async function GET(request: Request) {
     const search = searchParams.get("search") || undefined;
     const statusParam = searchParams.get("status");
     const priorityParam = searchParams.get("priority");
-    const healthStatus = searchParams.get("healthStatus") as any || undefined;
+    const healthStatus = searchParams.get("healthStatus") || undefined;
+    const assumptionStatus = searchParams.get("assumptionStatus") || undefined;
     const ownerId = searchParams.get("ownerId") || undefined;
     const tag = searchParams.get("tag") || undefined;
-    const hasInvalidAssumptions = searchParams.get("hasInvalidAssumptions") === "true";
-    const hasFailedOutcomes = searchParams.get("hasFailedOutcomes") === "true";
-    const sortBy = (searchParams.get("sortBy") as any) || "updatedAt";
-    const sortOrder = (searchParams.get("sortOrder") as any) || "desc";
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const pageSize = parseInt(searchParams.get("pageSize") || "20", 10);
+    const startDate = searchParams.get("startDate") || undefined;
+    const endDate = searchParams.get("endDate") || undefined;
+    const hasInvalidAssumptions = searchParams.get("hasInvalidAssumptions") === "true" ? true : undefined;
+    const hasFailedOutcomes = searchParams.get("hasFailedOutcomes") === "true" ? true : undefined;
+    const sortBy = searchParams.get("sortBy") || undefined;
+    const sortOrder = searchParams.get("sortOrder") || undefined;
+    const page = searchParams.get("page") || undefined;
+    const pageSize = searchParams.get("pageSize") || undefined;
 
     const status = statusParam?.includes(",")
-      ? (statusParam.split(",") as any)
+      ? statusParam.split(",")
       : statusParam || undefined;
 
     const priority = priorityParam?.includes(",")
-      ? (priorityParam.split(",") as any)
+      ? priorityParam.split(",")
       : priorityParam || undefined;
 
-    const workspace = await WorkspaceService.getOrCreateDefaultWorkspace();
-    const result = await DecisionService.listDecisions(workspace.id, {
+    const parsedQuery = DecisionQuerySchema.safeParse({
       search,
       status,
       priority,
       healthStatus,
+      assumptionStatus,
       ownerId,
       tag,
-      hasInvalidAssumptions: hasInvalidAssumptions || undefined,
-      hasFailedOutcomes: hasFailedOutcomes || undefined,
+      startDate,
+      endDate,
+      hasInvalidAssumptions,
+      hasFailedOutcomes,
       sortBy,
       sortOrder,
       page,
       pageSize,
     });
+
+    if (!parsedQuery.success) {
+      return NextResponse.json(
+        { success: false, errors: parsedQuery.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const workspace = await WorkspaceService.getOrCreateDefaultWorkspace();
+    const result = await DecisionService.listDecisions(workspace.id, parsedQuery.data);
 
     return NextResponse.json({
       success: true,

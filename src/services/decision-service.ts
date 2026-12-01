@@ -188,6 +188,13 @@ export class DecisionService {
       where.tags = { some: { tag: { name: options.tag } } };
     }
 
+    // Assumption status filter
+    if (options?.assumptionStatus && options.assumptionStatus !== "ALL") {
+      where.assumptions = {
+        some: { assumption: { status: options.assumptionStatus } },
+      };
+    }
+
     // Invalid assumptions filter
     if (options?.hasInvalidAssumptions) {
       where.assumptions = {
@@ -200,9 +207,30 @@ export class DecisionService {
       where.outcomes = { some: { status: "FAILED" } };
     }
 
+    // Date range filters (createdAt / updatedAt)
+    if (options?.startDate || options?.endDate) {
+      where.createdAt = {};
+      if (options.startDate) {
+        const start = new Date(options.startDate);
+        if (!isNaN(start.getTime())) where.createdAt.gte = start;
+      }
+      if (options.endDate) {
+        const end = new Date(options.endDate);
+        if (!isNaN(end.getTime())) {
+          // Include entire end day when YYYY-MM-DD is provided
+          if (options.endDate.length <= 10) end.setUTCHours(23, 59, 59, 999);
+          where.createdAt.lte = end;
+        }
+      }
+    }
+
     const page = Math.max(1, options?.page || 1);
     const pageSize = Math.max(1, Math.min(100, options?.pageSize || 20));
     const skip = (page - 1) * pageSize;
+
+    const needsPostCompute =
+      (options?.healthStatus && options.healthStatus !== "ALL") ||
+      options?.sortBy === "healthScore";
 
     // Sorting
     let orderBy: any = { updatedAt: "desc" };
@@ -210,13 +238,12 @@ export class DecisionService {
       orderBy = { [options.sortBy]: options.sortOrder || "desc" };
     }
 
-    const [total, rawDecisions] = await Promise.all([
+    const [dbTotal, rawDecisions] = await Promise.all([
       prisma.decision.count({ where }),
       prisma.decision.findMany({
         where,
         orderBy,
-        skip,
-        take: pageSize,
+        ...(needsPostCompute ? {} : { skip, take: pageSize }),
         include: {
           creator: { select: { id: true, name: true, email: true } },
           versions: { orderBy: { version: "desc" }, take: 1 },
@@ -263,6 +290,11 @@ export class DecisionService {
       decisions.sort((a, b) =>
         order === "desc" ? b.healthScore - a.healthScore : a.healthScore - b.healthScore
       );
+    }
+
+    const total = needsPostCompute ? decisions.length : dbTotal;
+    if (needsPostCompute) {
+      decisions = decisions.slice(skip, skip + pageSize);
     }
 
     const totalPages = Math.ceil(total / pageSize) || 1;
