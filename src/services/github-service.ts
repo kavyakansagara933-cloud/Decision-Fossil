@@ -305,6 +305,28 @@ export class GitHubService {
   }
 
   /**
+   * Preview a GitHub URL using the workspace's stored GitHub token (without exposing the token).
+   */
+  static async previewUrlForWorkspace(workspaceId: string, url: string) {
+    const config = await prisma.gitHubIntegrationConfig.findUnique({
+      where: { workspaceId },
+      select: { accessToken: true, repoOwner: true, repoName: true },
+    });
+
+    const preview = await this.fetchGitHubMetadata(url, {
+      token: config?.accessToken,
+    });
+
+    const aiDraftText = this.formatPreviewForAIExtraction(preview);
+
+    return {
+      preview,
+      aiDraftText,
+      configuredRepo: config ? `${config.repoOwner}/${config.repoName}` : null,
+    };
+  }
+
+  /**
    * Retrieve workspace GitHub repository integration config with masked token.
    */
   static async getWorkspaceConfig(workspaceId: string) {
