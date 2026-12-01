@@ -206,6 +206,34 @@ describe("Decision Search & Multi-Faceted Filtering (Unit & Integration)", () =>
     expect(page2.pagination.hasPrevious).toBe(true);
   });
 
+  it("filters decisions by assumptionStatus, healthStatus, and date ranges with accurate pagination", async () => {
+    const byAssump = await DecisionService.listDecisions(testWorkspaceId, {
+      assumptionStatus: "INVALIDATED",
+    });
+    expect(byAssump.decisions.length).toBe(1);
+    expect(byAssump.decisions[0].id).toBe(dec2Id);
+
+    const byHealth = await DecisionService.listDecisions(testWorkspaceId, {
+      healthStatus: "AT_RISK",
+      page: 1,
+      pageSize: 5,
+    });
+    expect(byHealth.pagination.total).toBe(byHealth.decisions.length);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const byDate = await DecisionService.listDecisions(testWorkspaceId, {
+      startDate: today,
+      endDate: today,
+    });
+    expect(byDate.decisions.length).toBe(3);
+
+    const futureDate = "2099-01-01";
+    const emptyDate = await DecisionService.listDecisions(testWorkspaceId, {
+      startDate: futureDate,
+    });
+    expect(emptyDate.decisions.length).toBe(0);
+  });
+
   it("serves GET /api/decisions with search, status, and pagination query params", async () => {
     const req = new Request("http://localhost:3000/api/decisions?search=Analytics&page=1&pageSize=10");
     const res = await getDecisionsHandler(req);
