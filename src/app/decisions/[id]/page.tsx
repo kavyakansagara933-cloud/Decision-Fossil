@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
@@ -50,6 +50,7 @@ import { DecisionHealthResult, DecisionGraph, RelationshipType } from "@/types/d
 
 export default function DecisionDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const { toast } = useToast();
 
@@ -1289,9 +1290,7 @@ export default function DecisionDetailPage() {
             isLoading={isHealthLoading}
             onRefresh={fetchHealth}
             onRequestReassess={() => {
-              setNextStatus("REASSESSING");
-              setStatusReason("Triggered due to health score degradation and compromised decision premises.");
-              setIsTransitionOpen(true);
+              router.push(`/decisions/${id}/reassess`);
             }}
           />
 
