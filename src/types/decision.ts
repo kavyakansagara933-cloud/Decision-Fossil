@@ -455,5 +455,41 @@ export const LinkGitHubContextSchema = z.object({
 });
 export type LinkGitHubContextInput = z.input<typeof LinkGitHubContextSchema>;
 
+// ─── Notifications & Guided Reassessment Types ─────────────────────────────
+export const NotificationTypeSchema = z.enum([
+  "OVERDUE_ASSUMPTION",
+  "CHALLENGED_ASSUMPTION",
+  "INVALIDATED_ASSUMPTION",
+  "HEALTH_DEGRADATION",
+  "REVIEW_DUE",
+  "REASSESSMENT_COMPLETED",
+]);
+export type NotificationType = z.infer<typeof NotificationTypeSchema>;
+
+export const NotificationSeveritySchema = z.enum(["INFO", "WARNING", "CRITICAL"]);
+export type NotificationSeverity = z.infer<typeof NotificationSeveritySchema>;
+
+export const ReassessmentActionSchema = z.enum([
+  "KEEP_AS_IS",
+  "AMEND_VERSION",
+  "TRIGGER_MONITORING",
+  "SUPERSEDE",
+  "REJECT",
+]);
+export type ReassessmentAction = z.infer<typeof ReassessmentActionSchema>;
+
+export const CompleteReassessmentSchema = z.object({
+  decisionId: z.string().min(1),
+  recommendedAction: ReassessmentActionSchema,
+  currentReality: z.string().min(5, "Describe current observed reality"),
+  findings: z.string().optional(),
+  amendedStatement: z.string().optional(),
+  amendedReasoning: z.string().optional(),
+  nextReviewDate: z.string().optional(),
+  actorId: z.string().optional(),
+});
+export type CompleteReassessmentInput = z.infer<typeof CompleteReassessmentSchema>;
+
+
 
 

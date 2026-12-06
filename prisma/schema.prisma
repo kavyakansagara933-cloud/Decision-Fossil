@@ -88,8 +88,9 @@ model Workspace {
   assumptions  Assumption[]
   evidence     Evidence[]
   tags         Tag[]
-  githubConfig GitHubIntegrationConfig?
-  githubLinks  GitHubContextLink[]
+  githubConfig  GitHubIntegrationConfig?
+  githubLinks   GitHubContextLink[]
+  notifications Notification[]
 
   @@map("workspaces")
 }
@@ -137,6 +138,8 @@ model Decision {
   sourceRelationships DecisionRelationship[] @relation("SourceDecision")
   targetRelationships DecisionRelationship[] @relation("TargetDecision")
   githubLinks         GitHubContextLink[]
+  notifications       Notification[]
+  reassessments       DecisionReassessment[]
 
   @@index([workspaceId])
   @@index([creatorId])
@@ -451,4 +454,49 @@ model GitHubContextLink {
   @@index([workspaceId])
   @@index([kind])
   @@map("github_context_links")
+}
+
+// ─── Notifications & Reassessment Workflow ─────────────────────────────────────
+model Notification {
+  id          String    @id @default(cuid())
+  workspaceId String
+  decisionId  String?
+  type        String    // OVERDUE_ASSUMPTION, CHALLENGED_ASSUMPTION, INVALIDATED_ASSUMPTION, HEALTH_DEGRADATION, REVIEW_DUE, REASSESSMENT_COMPLETED
+  severity    String    @default("INFO") // INFO, WARNING, CRITICAL
+  title       String
+  message     String
+  dedupeKey   String?
+  isRead      Boolean   @default(false)
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  decision  Decision? @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, isRead])
+  @@index([decisionId])
+  @@index([dedupeKey])
+  @@map("notifications")
+}
+
+model DecisionReassessment {
+  id                  String   @id @default(cuid())
+  decisionId          String
+  actorId             String?
+  previousStatus      String
+  newStatus           String
+  previousVersion     Int
+  newVersion          Int?
+  healthScoreBefore   Int?
+  healthScoreAfter    Int?
+  originalReasoning   String?
+  currentReality      String
+  findings            String?
+  recommendedAction   String   // KEEP_AS_IS, AMEND_VERSION, TRIGGER_MONITORING, SUPERSEDE, REJECT
+  createdAt           DateTime @default(now())
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+  @@map("decision_reassessments")
 }
