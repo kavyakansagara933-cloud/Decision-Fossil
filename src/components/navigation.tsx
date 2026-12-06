@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { GitBranch, Shield, Compass, BookOpen, Layers, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/components/ui/notification-bell";
 
 export const Navigation: React.FC = () => {
   return (
@@ -53,6 +54,8 @@ export const Navigation: React.FC = () => {
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             <span>ws: core-engineering</span>
           </div>
+
+          <NotificationBell />
 
           <Link href="/auth">
             <Button variant="outline" size="sm" className="text-xs">
