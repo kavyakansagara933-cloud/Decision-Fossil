@@ -45,6 +45,7 @@ import { useToast } from "@/components/ui/toast";
 import { Input, Textarea } from "@/components/ui/input";
 import { DecisionHealthMeter } from "@/components/ui/health-meter";
 import { DecisionGraphView } from "@/components/ui/decision-graph-view";
+import { GitHubLinksSection } from "@/components/ui/github-links-section";
 import { DecisionHealthResult, DecisionGraph, RelationshipType } from "@/types/decision";
 
 export default function DecisionDetailPage() {
@@ -1271,6 +1272,13 @@ export default function DecisionDetailPage() {
               onRemoveRelationship={handleRemoveRelationship}
             />
           </section>
+
+          {/* 8. Engineering Context & GitHub Links */}
+          <GitHubLinksSection
+            decisionId={decision.id}
+            links={decision.githubLinks || []}
+            onUpdated={fetchDecision}
+          />
         </div>
 
         {/* Right Column: Visual Timeline & Version Snapshots */}
